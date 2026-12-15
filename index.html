@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Палатка 8×12 в 3D</title>
-<meta name="claude:search" content="Трёхмерная модель каркасной палатки Das Company P50 размером 8 на 12 метров. Модель можно вращать снаружи, смотреть план сверху с сеткой в один метр и ходить внутри на высоте глаз. Крыша, стены, ворота, окна и размерные линии включаются и выключаются. Белый тент на стальном каркасе, 3D-просмотр шатра для планировки зала.">
+<meta name="claude:search" content="Трёхмерная модель каркасной палатки Das Company P50 размером 8 на 12 метров. Модель можно вращать снаружи, смотреть план сверху с сеткой в один метр и ходить внутри на высоте глаз. Крыша, стены, ворота, окна и размерные линии включаются и выключаются, фигуры людей можно добавлять, убирать и перетаскивать. Белый тент на стальном каркасе, 3D-просмотр шатра для планировки зала.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -74,9 +74,14 @@ dd{margin:0;font:500 13px/1.5 var(--font-num);font-variant-numeric:tabular-nums;
 
 #dock{position:fixed;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
 #hint{margin:0;max-width:560px;text-align:center;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 12px}
-#views{display:flex;padding:4px;gap:4px;pointer-events:auto}
-#views button{border:0;background:none;border-radius:7px;padding:8px 16px;cursor:pointer;font-weight:500}
-#views button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.bar{display:flex;padding:4px;gap:4px;pointer-events:auto}
+.bar button{border:0;background:none;border-radius:7px;padding:8px 16px;cursor:pointer;font-weight:500;white-space:nowrap}
+.bar button[hidden]{display:none}
+.bar button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.bar button:hover:not([aria-pressed="true"]){background:var(--line)}
+.link{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font-size:12px}
+.link[hidden]{display:none}
 
 #stick{position:fixed;left:20px;bottom:24px;width:104px;height:104px;border-radius:50%;touch-action:none;cursor:pointer;
   background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);opacity:.92}
@@ -92,7 +97,8 @@ dd{margin:0;font:500 13px/1.5 var(--font-num);font-variant-numeric:tabular-nums;
   #panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:62%;z-index:3}
   #dock{bottom:10px}
   #hint{font-size:11px}
-  #stick{bottom:108px;left:12px}
+  #stick{bottom:168px;left:12px}
+  .bar button{padding:8px 12px}
   #title{left:8px;top:8px}
   #gear{right:8px;top:8px}
 }
@@ -127,8 +133,9 @@ dd{margin:0;font:500 13px/1.5 var(--font-num);font-variant-numeric:tabular-nums;
   <div class="opts">
     <label class="opt"><input type="checkbox" id="o-dims" checked><span>Размеры</span></label>
     <label class="opt"><input type="checkbox" id="o-grid" checked><span>Сетка на полу <small>клетка 1 м</small></span></label>
-    <label class="opt"><input type="checkbox" id="o-person" checked><span>Человек <small>рост 1,75 м</small></span></label>
+    <label class="opt"><input type="checkbox" id="o-person" checked><span>Люди <small>рост 1,75 м</small></span></label>
   </div>
+  <p class="note"><span id="p-count">Людей: 1.</span> Перетаскивайте их мышью или пальцем. Расстановка запоминается в этом браузере. <button type="button" class="link" id="p-clear">Убрать всех</button></p>
   <h2>Размеры</h2>
   <dl>
     <dt>Ширина × длина</dt><dd>8 × 12 м</dd>
@@ -152,11 +159,17 @@ dd{margin:0;font:500 13px/1.5 var(--font-num);font-variant-numeric:tabular-nums;
 
 <div id="dock">
   <p id="hint" class="hint"></p>
-  <nav id="views" class="card" aria-label="Вид">
-    <button type="button" data-view="outside" aria-pressed="true">Снаружи</button>
-    <button type="button" data-view="plan" aria-pressed="false">План</button>
-    <button type="button" data-view="inside" aria-pressed="false">Внутри</button>
-  </nav>
+  <div class="row">
+    <nav id="views" class="card bar" aria-label="Вид">
+      <button type="button" data-view="outside" aria-pressed="true">Снаружи</button>
+      <button type="button" data-view="plan" aria-pressed="false">План</button>
+      <button type="button" data-view="inside" aria-pressed="false">Внутри</button>
+    </nav>
+    <div id="crowd" class="card bar" role="group" aria-label="Люди">
+      <button type="button" id="p-add">+ Человек</button>
+      <button type="button" id="p-del" hidden>Убрать</button>
+    </div>
+  </div>
 </div>
 
 <div id="stick" hidden aria-label="Джойстик: ходить"><span>ходить</span><i></i></div>
@@ -402,15 +415,6 @@ var gridLines = (function(){
   scene.add(l); return l;
 })();
 
-var personG = (function(){
-  var g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({color: 0x52718a});
-  function part(geo, y){ var m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; g.add(m); }
-  part(new THREE.CylinderGeometry(0.13, 0.10, 0.86, 14), 0.43);     // ноги
-  part(new THREE.CylinderGeometry(0.19, 0.14, 0.62, 14), 1.17);     // корпус
-  part(new THREE.SphereGeometry(0.115, 16, 12), 1.635);             // голова, макушка на 1,75 м
-  g.position.set(-2.4, 0, 1.0); scene.add(g); return g;
-})();
-
 var accent = new THREE.Color(token('--accent', '#cf3f1f'));
 var dimMat = new THREE.MeshBasicMaterial({color: accent});
 var dimsG = new THREE.Group(), dimsUpG = new THREE.Group(); scene.add(dimsG); dimsG.add(dimsUpG);
@@ -440,6 +444,117 @@ var labels = [
   {t: 'стена 2,0 м',            p: [-HW, T.wallH, -1],              on: ['inside']}
 ];
 labels.forEach(function(l){ l.el = document.createElement('span'); l.el.className = 'dim'; l.el.textContent = l.t; l.el.hidden = true; labelBox.appendChild(l.el); });
+
+/* ───────── Люди: фигуры 1,75 м, их можно добавлять, убирать и перетаскивать ───────── */
+var peopleG = new THREE.Group(); scene.add(peopleG);
+var people = [], pickList = [], selected = null, grab = null, shirtNo = 0;
+var personGeo = {
+  legs: new THREE.CylinderGeometry(0.13, 0.10, 0.86, 14),
+  body: new THREE.CylinderGeometry(0.19, 0.14, 0.62, 14),
+  head: new THREE.SphereGeometry(0.115, 16, 12),             // макушка на 1,75 м
+  pick: new THREE.CylinderGeometry(0.42, 0.42, 1.9, 10)      // невидимая зона захвата, шире самой фигуры
+};
+var legsMat = new THREE.MeshLambertMaterial({color: 0x3d4a57}), headMat = new THREE.MeshLambertMaterial({color: 0xd8d2c8});
+var pickMat = new THREE.MeshBasicMaterial({visible: false});
+var shirtMats = [0x52718a, 0x6b7f5e, 0x8a5f52, 0x8a7a4a, 0x6d5f8a].map(function(c){ return new THREE.MeshLambertMaterial({color: c}); });
+var ring = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.41, 40), new THREE.MeshBasicMaterial({color: accent, side: THREE.DoubleSide}));
+ring.rotation.x = -Math.PI/2; ring.visible = false; scene.add(ring);
+
+function addPerson(x, z){
+  var g = new THREE.Group();
+  function part(geo, mat, y){ var m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; g.add(m); }
+  part(personGeo.legs, legsMat, 0.43);
+  part(personGeo.body, shirtMats[shirtNo++ % shirtMats.length], 1.17);
+  part(personGeo.head, headMat, 1.635);
+  var pick = new THREE.Mesh(personGeo.pick, pickMat); pick.position.y = 0.95; pick.userData.person = g;
+  g.add(pick); g.userData.pick = pick; pickList.push(pick);
+  g.position.set(x, 0, z); peopleG.add(g); people.push(g);
+  return g;
+}
+function peopleUi(){
+  $('p-count').textContent = 'Людей: ' + people.length + '.';
+  $('p-del').hidden = !selected;
+  $('p-clear').hidden = !people.length;
+}
+function select(p){
+  selected = p;
+  ring.visible = !!p && peopleG.visible;
+  if (p) ring.position.set(p.position.x, 0.02, p.position.z);
+  peopleUi(); invalidate();
+}
+function removePerson(p){
+  var i = people.indexOf(p); if (i < 0) return;
+  people.splice(i, 1); pickList.splice(pickList.indexOf(p.userData.pick), 1); peopleG.remove(p);
+  select(selected === p ? null : selected); saveLayout();
+}
+
+// Расстановка хранится в браузере. Формат рассчитан на будущие предметы: у каждого свой тип t.
+var STORE = 'tent-8x12.layout.v1';
+function saveLayout(){
+  try {
+    localStorage.setItem(STORE, JSON.stringify({items: people.map(function(p){
+      return {t: 'person', x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2)};
+    })}));
+  } catch (e){}
+}
+function loadLayout(){
+  try { var d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.items)) return d.items; } catch (e){}
+  return null;
+}
+
+function setNdc(px, py){
+  if (dirty) applyCamera();                                   // кадр мог ещё не отрисоваться после смены вида
+  var c = activeCam(); c.updateMatrixWorld();
+  ndc.set(px/vw*2 - 1, 1 - py/vh*2); ray.setFromCamera(ndc, c);
+}
+function groundAt(px, py, out){ setNdc(px, py); return ray.ray.intersectPlane(floor, out); }
+function pickPerson(px, py){
+  if (!peopleG.visible || !pickList.length) return null;
+  setNdc(px, py);
+  var hit = ray.intersectObjects(pickList, false)[0]; if (!hit) return null;
+  if (mode !== 'plan' && occluders.length){                 // за стеной или крышей человека не хватаем
+    var wall = ray.intersectObjects(occluders, false)[0];
+    if (wall && wall.distance < hit.distance) return null;
+  }
+  return hit.object.userData.person;
+}
+// Ближайшее свободное место с шагом 0,6 м: не ставим человека на человека и не выносим за стену того, кто внутри.
+var spotOffsets = (function(){
+  var o = [], i, j;
+  for (i = -8; i <= 8; i++) for (j = -8; j <= 8; j++) o.push([i*0.6, j*0.6, i*i + j*j - (i > 0 && j === 0 ? 0.5 : 0)]);
+  return o.sort(function(a, b){ return a[2] - b[2]; });
+})();
+function freeSpot(x, z){
+  var mx = HW - 0.3, mz = HL - 0.3, inside = Math.abs(x) <= mx && Math.abs(z) <= mz;
+  for (var k = 0; k < spotOffsets.length; k++){
+    var cx = x + spotOffsets[k][0], cz = z + spotOffsets[k][1];
+    if (inside && (Math.abs(cx) > mx || Math.abs(cz) > mz)) continue;
+    if (people.some(function(p){ return Math.hypot(p.position.x - cx, p.position.z - cz) < 0.55; })) continue;
+    return [cx, cz];
+  }
+  return [x, z];
+}
+function addPersonInView(){
+  if (!$('o-person').checked){ $('o-person').checked = true; applyOptions(); }
+  var spot = null, camPos = activeCam().position, lim = mode === 'inside' ? 8 : 90;
+  if (selected) spot = [selected.position.x, selected.position.z];            // рядом с выбранным: удобно строить ряды
+  else [0.5, 0.62, 0.74, 0.86].some(function(fy){                             // иначе — первое видимое место на земле по центру экрана
+    if (!groundAt(vw/2, vh*fy, tmp)) return false;
+    var d = tmp.distanceTo(camPos);
+    if (d > lim || Math.abs(tmp.x) > 30 || Math.abs(tmp.z) > 30) return false;
+    if (mode !== 'plan' && occluders.length){
+      var wall = ray.intersectObjects(occluders, false)[0];
+      if (wall && wall.distance < d) return false;
+    }
+    spot = [tmp.x, tmp.z]; return true;
+  });
+  if (!spot) spot = [0, HL + 1.5];
+  spot = freeSpot(spot[0], spot[1]);
+  select(addPerson(spot[0], spot[1])); saveLayout();
+}
+$('p-add').addEventListener('click', addPersonInView);
+$('p-del').addEventListener('click', function(){ if (selected) removePerson(selected); });
+$('p-clear').addEventListener('click', function(){ people.slice().forEach(removePerson); });
 
 /* ───────── Камеры и управление ───────── */
 var cam = new THREE.PerspectiveCamera(45, 1, 0.05, 400);
@@ -511,11 +626,33 @@ function pinchState(){
 }
 canvas.addEventListener('pointerdown', function(e){
   try { canvas.setPointerCapture(e.pointerId); } catch (err){}
+  if (grab) return;                                           // пока тащим человека, остальные пальцы не считаются
+  var who = pts.size === 0 && e.button === 0 ? pickPerson(e.clientX, e.clientY) : null;
+  if (who){
+    // Запоминаем, где ступни человека относительно указателя на экране, и дальше ведём их по земле.
+    select(who);
+    tmp.set(who.position.x, 0, who.position.z).project(activeCam());
+    grab = {id: e.pointerId, who: who, dx: (tmp.x + 1)/2*vw - e.clientX, dy: (1 - tmp.y)/2*vh - e.clientY, moved: false};
+    return;
+  }
   pts.set(e.pointerId, {x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey});
   travel = 0; if (pts.size === 2) pinch = pinchState();
 });
 canvas.addEventListener('pointermove', function(e){
-  var p = pts.get(e.pointerId); if (!p) return;
+  if (grab){
+    if (e.pointerId !== grab.id) return;
+    if (groundAt(e.clientX + grab.dx, e.clientY + grab.dy, tmp) && tmp.distanceTo(activeCam().position) <= (mode === 'inside' ? 25 : 90)){
+      grab.who.position.set(clamp(tmp.x, -30, 30), 0, clamp(tmp.z, -30, 30));
+      ring.position.set(grab.who.position.x, 0.02, grab.who.position.z);
+      grab.moved = true; invalidate();
+    }
+    return;
+  }
+  var p = pts.get(e.pointerId);
+  if (!p){
+    if (e.pointerType === 'mouse' && pts.size === 0) canvas.style.cursor = pickPerson(e.clientX, e.clientY) ? 'move' : '';
+    return;
+  }
   var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; travel += Math.abs(dx) + Math.abs(dy);
   if (pts.size === 1) drag(dx, dy, p.pan);
   else if (pts.size === 2 && pinch){
@@ -527,9 +664,14 @@ canvas.addEventListener('pointermove', function(e){
   invalidate();
 });
 function pointerEnd(e){
+  if (grab){
+    if (e.pointerId === grab.id){ if (grab.moved) saveLayout(); grab = null; }
+    return;
+  }
   if (!pts.delete(e.pointerId)) return;
   if (pts.size < 2) pinch = null;
   if (e.type === 'pointerup' && travel < 8 && pts.size === 0){
+    if (selected) select(null);                               // щелчок по пустому месту снимает выбор
     var now = performance.now();
     if (now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30){ goTo(e.clientX, e.clientY); lastTap.t = 0; }
     else lastTap = {t: now, x: e.clientX, y: e.clientY};
@@ -561,6 +703,7 @@ function goTo(px, py){
 var keys = {};
 window.addEventListener('keydown', function(e){
   if (e.target !== document.body && e.target !== canvas) return;
+  if ((e.code === 'Delete' || e.code === 'Backspace') && selected){ removePerson(selected); e.preventDefault(); return; }
   if (/^(Arrow|Key[WASD]$)/.test(e.code)){ keys[e.code] = true; e.preventDefault(); }
 });
 window.addEventListener('keyup', function(e){ keys[e.code] = false; });
@@ -635,7 +778,8 @@ function applyOptions(){
   dimsG.visible = $('o-dims').checked;
   dimsUpG.visible = mode !== 'plan';
   gridLines.visible = $('o-grid').checked;
-  personG.visible = $('o-person').checked;
+  peopleG.visible = $('o-person').checked;
+  ring.visible = !!selected && peopleG.visible;
   occluders = [];
   if (!xray) eachSkin(function(o){ if (isShown(o)) occluders.push(o); });
   invalidate();
@@ -644,9 +788,9 @@ function applyOptions(){
 $('o-windows').addEventListener('change', function(){ buildSideWalls(this.checked); applyOptions(); });
 
 var HINTS = {
-  outside: 'Тяните — вращать. Колесо или щипок — ближе и дальше. Правая кнопка или два пальца — сдвинуть.',
-  plan: 'Вид сверху без крыши. Тяните — двигать, колесо или щипок — масштаб.',
-  inside: 'Тяните — осматриваться. W A S D, стрелки или джойстик — ходить. Двойной щелчок по полу — перейти туда.'
+  outside: 'Тяните — вращать, колесо или щипок — масштаб, правая кнопка или два пальца — сдвиг. Людей можно перетаскивать.',
+  plan: 'Вид сверху без крыши. Тяните пустое место — двигать план, людей — переставлять. Колесо или щипок — масштаб.',
+  inside: 'Тяните — осматриваться. W A S D, стрелки или джойстик — ходить, двойной щелчок по полу — перейти туда.'
 };
 // План: палатка с размерными линиями вписывается в свободную часть экрана (без карточек и кнопок).
 function fitPlan(){
@@ -707,6 +851,10 @@ function loop(now){
 }
 
 buildSideWalls(false);
+(loadLayout() || [{t: 'person', x: -2.4, z: 1.0}]).forEach(function(it){
+  if (it && it.t === 'person' && isFinite(it.x) && isFinite(it.z)) addPerson(clamp(+it.x, -30, 30), clamp(+it.z, -30, 30));
+});
+peopleUi();
 resize();
 setPanel(vw > 720);
 setView(location.hash.slice(1) || 'outside', true);
