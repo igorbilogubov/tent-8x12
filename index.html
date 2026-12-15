@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Палатка 8×12 в 3D</title>
+<meta name="claude:search" content="Трёхмерная модель каркасной палатки Das Company P50 размером 8 на 12 метров. Модель можно вращать снаружи, смотреть план сверху с сеткой в один метр и ходить внутри на высоте глаз. Крыша, стены, ворота, окна и размерные линии включаются и выключаются. Белый тент на стальном каркасе, 3D-просмотр шатра для планировки зала.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Раскладка: сцена на весь экран; название слева сверху, переключатель видов снизу по центру,
+     карточка настроек справа (на телефоне выезжает снизу). */
+  --sky:#d6e0e9;
+  --panel:#f5f7f8;
+  --ink:#16222d;
+  --muted:#586775;
+  --line:#cbd4dc;
+  --accent:#cf3f1f;
+  --on-accent:#ffffff;
+  --shadow:0 1px 2px rgba(22,34,45,.10),0 8px 24px rgba(22,34,45,.12);
+  --font-body:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-num:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --panel:#17212b;--ink:#e9eff4;--muted:#95a5b3;--line:#2c3a47;--accent:#ff7350;--on-accent:#1b0f0a;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --panel:#17212b;--ink:#e9eff4;--muted:#95a5b3;--line:#2c3a47;--accent:#ff7350;--on-accent:#1b0f0a;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--sky);color:var(--ink);font:400 14px/1.4 var(--font-body);overflow:hidden;-webkit-text-size-adjust:100%}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#stage:active{cursor:grabbing}
+#stage:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.dim{position:absolute;left:0;top:0;white-space:nowrap;font:500 12px/1 var(--font-num);font-variant-numeric:tabular-nums;
+  color:var(--ink);background:var(--panel);border:1px solid var(--accent);border-radius:4px;padding:4px 6px;will-change:transform}
+.dim[hidden]{display:none}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+#title{position:fixed;left:16px;top:16px;padding:10px 14px;max-width:calc(100% - 132px)}
+#title h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+#title p{margin:2px 0 0;color:var(--muted);font:400 12px/1.35 var(--font-num)}
+
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#gear{position:fixed;right:16px;top:16px;padding:9px 14px;cursor:pointer;font-weight:500}
+#gear[aria-expanded="true"]{border-color:var(--accent)}
+
+#panel{position:fixed;right:16px;top:64px;width:292px;max-height:calc(100% - 150px);overflow:auto;padding:4px 16px 14px}
+#panel[hidden]{display:none}
+#panel h2{margin:14px 0 6px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.opts{display:flex;flex-direction:column;gap:2px}
+.opt{display:flex;align-items:center;gap:10px;padding:5px 0;cursor:pointer}
+.opt input{appearance:none;-webkit-appearance:none;flex:none;width:34px;height:20px;margin:0;border-radius:10px;background:var(--line);position:relative;cursor:pointer;transition:background .15s}
+.opt input::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.opt input:checked{background:var(--accent)}
+.opt input:checked::after{transform:translateX(14px)}
+.opt small{color:var(--muted);font-size:12px}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 12px}
+dt{color:var(--muted)}
+dd{margin:0;font:500 13px/1.5 var(--font-num);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.note{margin:10px 0 0;color:var(--muted);font-size:12px}
+
+#dock{position:fixed;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
+#hint{margin:0;max-width:560px;text-align:center;font-size:12px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 12px}
+#views{display:flex;padding:4px;gap:4px;pointer-events:auto}
+#views button{border:0;background:none;border-radius:7px;padding:8px 16px;cursor:pointer;font-weight:500}
+#views button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+
+#stick{position:fixed;left:20px;bottom:24px;width:104px;height:104px;border-radius:50%;touch-action:none;cursor:pointer;
+  background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);opacity:.92}
+#stick[hidden]{display:none}
+#stick i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:var(--accent);pointer-events:none}
+#stick span{position:absolute;left:0;right:0;top:-22px;text-align:center;font-size:11px;color:var(--muted);pointer-events:none}
+
+#fail{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#fail[hidden]{display:none}
+#fail p{max-width:420px;padding:16px 20px;margin:0}
+
+@media (max-width:720px){
+  #panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:62%;z-index:3}
+  #dock{bottom:10px}
+  #hint{font-size:11px}
+  #stick{bottom:108px;left:12px}
+  #title{left:8px;top:8px}
+  #gear{right:8px;top:8px}
+}
+@media (prefers-reduced-motion:reduce){.opt input,.opt input::after{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="Трёхмерная модель палатки. Стрелки вращают или двигают вид."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header id="title" class="card">
+  <h1>Палатка Das Company P50</h1>
+  <p>8 × 12 м · стена 2,0 м · конёк 3,46 м</p>
+</header>
+
+<button id="gear" class="card" type="button" aria-expanded="true" aria-controls="panel">Настройки</button>
+
+<aside id="panel" class="card" aria-label="Настройки модели">
+  <h2>Тент</h2>
+  <div class="opts">
+    <label class="opt"><input type="checkbox" id="o-roof" checked><span>Крыша</span></label>
+    <label class="opt"><input type="checkbox" id="o-walls" checked><span>Стены</span></label>
+    <label class="opt"><input type="checkbox" id="o-xray"><span>Прозрачный тент <small>видно каркас</small></span></label>
+    <label class="opt"><input type="checkbox" id="o-windows"><span>Окна в боковых стенах</span></label>
+  </div>
+  <h2>Ворота</h2>
+  <div class="opts">
+    <label class="opt"><input type="checkbox" id="o-gate-front" checked><span>Передние открыты</span></label>
+    <label class="opt"><input type="checkbox" id="o-gate-back"><span>Задние открыты</span></label>
+  </div>
+  <h2>Помощники</h2>
+  <div class="opts">
+    <label class="opt"><input type="checkbox" id="o-dims" checked><span>Размеры</span></label>
+    <label class="opt"><input type="checkbox" id="o-grid" checked><span>Сетка на полу <small>клетка 1 м</small></span></label>
+    <label class="opt"><input type="checkbox" id="o-person" checked><span>Человек <small>рост 1,75 м</small></span></label>
+  </div>
+  <h2>Размеры</h2>
+  <dl>
+    <dt>Ширина × длина</dt><dd>8 × 12 м</dd>
+    <dt>Площадь пола</dt><dd>96 м²</dd>
+    <dt>Высота стены</dt><dd>2,00 м</dd>
+    <dt>Высота в коньке</dt><dd>3,46 м</dd>
+    <dt>Под поперечной трубой</dt><dd>2,69 м</dd>
+    <dt>Рамы</dt><dd>7 шт. через 2 м</dd>
+    <dt>Ворота в торцах</dt><dd>3,83 × 2,59 м</dd>
+    <dt>Скат крыши</dt><dd>4,26 м, 20°</dd>
+  </dl>
+  <h2>Куда вешать</h2>
+  <dl>
+    <dt>Конёк, высота 3,46 м</dt><dd>12 м</dd>
+    <dt>Трубы на скатах, 2,73 м</dt><dd>2 × 12 м</dd>
+    <dt>Трубы над стенами, 2,0 м</dt><dd>2 × 12 м</dd>
+    <dt>Поперечные трубы, 2,70 м</dt><dd>7 × 4 м</dd>
+  </dl>
+  <p class="note">Размеры каркаса взяты из инструкции производителя «Tent 8m type P50».</p>
+</aside>
+
+<div id="dock">
+  <p id="hint" class="hint"></p>
+  <nav id="views" class="card" aria-label="Вид">
+    <button type="button" data-view="outside" aria-pressed="true">Снаружи</button>
+    <button type="button" data-view="plan" aria-pressed="false">План</button>
+    <button type="button" data-view="inside" aria-pressed="false">Внутри</button>
+  </nav>
+</div>
+
+<div id="stick" hidden aria-label="Джойстик: ходить"><span>ходить</span><i></i></div>
+<div id="fail" hidden><p class="card"></p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+var $ = function(id){ return document.getElementById(id); };
+function fail(text){ $('fail').hidden = false; $('fail').firstElementChild.textContent = text; }
+if (!window.THREE){ fail('Не загрузилась библиотека three.js. Проверьте интернет и обновите страницу.'); return; }
+
+/* ───────── Параметры палатки (метры). Источник: инструкция Das Company «Tent 8m type P50». ───────── */
+var T = {
+  W: 8, L: 12,          // по осям стоек
+  wallH: 2.0,           // высота стены (труба №1, 1890 мм + башмак и соединитель)
+  rise: 1.46,           // подъём крыши: конёк 3,46 м, угол 20°
+  bay: 2.0,             // шаг рам (труба №2, 1920 мм)
+  doorW: 3.83, doorH: 2.59,
+  dPost: 0.05, dPurlin: 0.038, dBrace: 0.025,
+  eye: 1.6              // высота глаз в режиме «Внутри»
+};
+var HW = T.W/2, HL = T.L/2, ridgeH = T.wallH + T.rise;
+var midY = T.wallH + T.rise/2;           // прогон посередине ската, 2,73 м
+var tieY = ridgeH - 0.05 - 0.71;         // поперечная труба: подвеска 710 мм от конька → 2,70 м
+var frames = []; for (var fz = -HL; fz <= HL + 1e-6; fz += T.bay) frames.push(fz);
+function yRafter(x){ return ridgeH - Math.abs(x) * T.rise / HW; }
+
+var css = getComputedStyle(document.documentElement);
+function token(name, fallback){ var v = css.getPropertyValue(name).trim(); return v || fallback; }
+
+/* ───────── Сцена ───────── */
+var canvas = $('stage'), renderer;
+try { renderer = new THREE.WebGLRenderer({canvas: canvas, antialias: true}); }
+catch (e){ fail('Браузер не смог включить 3D-графику (WebGL). Попробуйте другой браузер.'); return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+var scene = new THREE.Scene();
+var skyColor = new THREE.Color(token('--sky', '#d6e0e9'));
+scene.background = skyColor;
+scene.fog = new THREE.Fog(skyColor, 45, 115);
+
+scene.add(new THREE.HemisphereLight(0xe6eef6, 0xb8b2a6, 2.2));
+var sun = new THREE.DirectionalLight(0xfff4e0, 1.7);
+sun.position.set(9, 16, 11);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+sun.shadow.camera.top = 14;   sun.shadow.camera.bottom = -14;
+sun.shadow.camera.near = 1;   sun.shadow.camera.far = 50;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+scene.add(sun);
+
+// Мягкий свет внутри: белый тент пропускает дневной свет.
+var fill = new THREE.Group();
+[-4, 0, 4].forEach(function(z){ var p = new THREE.PointLight(0xfffaf0, 4, 9, 2); p.position.set(0, 2.5, z); fill.add(p); });
+scene.add(fill);
+
+var ground = new THREE.Mesh(new THREE.CircleGeometry(130, 72), new THREE.MeshLambertMaterial({color: 0xb3b0a6}));
+ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+
+/* ───────── Каркас ───────── */
+var steel = new THREE.MeshStandardMaterial({color: 0xb7bdc3, metalness: 0.35, roughness: 0.5});
+var frameG = new THREE.Group(); scene.add(frameG);
+var UP = new THREE.Vector3(0, 1, 0);
+
+function bar(group, mat, a, b, d, seg, shadow){
+  var va = new THREE.Vector3(a[0], a[1], a[2]), dir = new THREE.Vector3(b[0], b[1], b[2]).sub(va), len = dir.length();
+  var m = new THREE.Mesh(new THREE.CylinderGeometry(d/2, d/2, len, seg || 10), mat);
+  m.position.copy(va).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(UP, dir.normalize());
+  m.castShadow = m.receiveShadow = shadow !== false;
+  group.add(m); return m;
+}
+function tube(a, b, d, seg){ return bar(frameG, steel, a, b, d, seg); }
+
+var jointGeo = new THREE.SphereGeometry(0.034, 10, 8);
+var footGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.008, 20);
+function joint(x, y, z){ var m = new THREE.Mesh(jointGeo, steel); m.position.set(x, y, z); m.castShadow = true; frameG.add(m); }
+function foot(x, z){ var m = new THREE.Mesh(footGeo, steel); m.position.set(x, 0.004, z); m.receiveShadow = true; frameG.add(m); }
+
+frames.forEach(function(z){
+  [-1, 1].forEach(function(s){
+    tube([s*HW, 0, z], [s*HW, T.wallH, z], T.dPost);              // стойка ⌀50
+    tube([s*HW, T.wallH, z], [0, ridgeH, z], T.dPost);            // стропило ⌀50 (две трубы по 1960 мм)
+    joint(s*HW, T.wallH, z); joint(s*HW/2, midY, z); foot(s*HW, z);
+  });
+  joint(0, ridgeH, z);
+  tube([-HW/2, tieY, z], [HW/2, tieY, z], T.dBrace, 8);           // поперечная труба ⌀25
+  tube([0, ridgeH - 0.03, z], [0, tieY, z], T.dBrace, 8);         // подвеска ⌀25, 710 мм
+});
+[-1, 1].forEach(function(s){
+  tube([s*HW, T.wallH, -HL], [s*HW, T.wallH, HL], T.dPurlin);     // труба над стеной ⌀38
+  tube([s*HW/2, midY, -HL], [s*HW/2, midY, HL], T.dPurlin);       // прогон ската ⌀38
+  tube([s*HW, 0.045, -HL], [s*HW, 0.045, HL], T.dPurlin);         // нижняя обвязка ⌀38
+  [-1, 1].forEach(function(g){
+    var z = g*HL, xd = s*(T.doorW/2 + T.dPost/2), zi = z - g*0.06;
+    tube([s*HW, 0.045, z], [xd, 0.045, z], T.dPurlin);            // нижняя труба торца №85
+    tube([xd, 0, zi], [xd, yRafter(xd) - 0.03, zi], T.dPost);     // стойка ворот: трубы №1 + №86
+    foot(xd, zi);
+  });
+});
+tube([0, ridgeH, -HL], [0, ridgeH, HL], T.dPurlin);               // конёк ⌀38
+
+/* ───────── Тент ───────── */
+var pvcOut = new THREE.MeshStandardMaterial({color: 0xf3f3ef, roughness: 0.8, metalness: 0});
+var pvcInRoof = new THREE.MeshLambertMaterial({color: 0xf3f3ef, emissive: 0xd6d4cc, side: THREE.BackSide});
+var pvcInWall = new THREE.MeshLambertMaterial({color: 0xf3f3ef, emissive: 0xa9a79f, side: THREE.BackSide});
+var glass = new THREE.MeshBasicMaterial({color: 0xcfe2f1, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false});
+var ventMat = new THREE.MeshBasicMaterial({color: 0x8e979e, side: THREE.DoubleSide});
+var seamMat = new THREE.LineBasicMaterial({color: 0xbdbdb6});
+
+// Собирает плоские куски тента; out — направление «наружу», по нему выбирается лицевая сторона.
+function Builder(){ this.p = []; }
+Builder.prototype.tri = function(a, b, c, out){
+  var ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2], vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2];
+  var d = (uy*vz - uz*vy)*out[0] + (uz*vx - ux*vz)*out[1] + (ux*vy - uy*vx)*out[2];
+  var q = d < 0 ? [a, c, b] : [a, b, c];
+  for (var i = 0; i < 3; i++) this.p.push(q[i][0], q[i][1], q[i][2]);
+  return this;
+};
+Builder.prototype.quad = function(a, b, c, d, out){ return this.tri(a, b, c, out).tri(a, c, d, out); };
+Builder.prototype.geometry = function(){
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+  g.computeVertexNormals(); return g;
+};
+function skin(builder, innerMat){
+  var geo = builder.geometry(), g = new THREE.Group();
+  var o = new THREE.Mesh(geo, pvcOut); o.castShadow = o.receiveShadow = true;
+  var i = new THREE.Mesh(geo, innerMat); i.receiveShadow = true;
+  g.add(o, i); return g;
+}
+function lines(points){
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  return new THREE.LineSegments(g, seamMat);
+}
+
+var gap = 0.04;                                   // тент лежит поверх труб
+var eX = HW + gap, eZ = HL + gap, eY = T.wallH + 0.035, aY = ridgeH + 0.045;
+var xd = T.doorW/2 + 0.05;                        // край проёма ворот
+var doorTop = T.doorH + 0.02;
+function ySkin(x){ return aY - (aY - eY) * Math.abs(x) / eX; }
+
+var roofG = new THREE.Group(), wallsG = new THREE.Group(); scene.add(roofG, wallsG);
+
+(function buildRoof(){
+  var b = new Builder(), seams = [];
+  [-1, 1].forEach(function(s){
+    b.quad([s*eX, eY, -eZ], [s*eX, eY, eZ], [0, aY, eZ], [0, aY, -eZ], [s*0.34, 0.94, 0]);                       // скат
+    var xv = s*(eX + 0.015);
+    b.quad([xv, eY, -eZ], [xv, eY, eZ], [xv, eY - 0.25, eZ], [xv, eY - 0.25, -eZ], [s, 0, 0]);                  // свес вдоль стены
+    seams.push(xv + s*0.002, eY - 0.25, -eZ, xv + s*0.002, eY - 0.25, eZ);
+  });
+  [-1, 1].forEach(function(g){                                                                                 // верх торцов
+    var z = g*eZ, out = [0, 0, g], yd = ySkin(xd);
+    b.tri([-eX, eY, z], [-xd, eY, z], [-xd, yd, z], out);
+    b.tri([eX, eY, z], [xd, eY, z], [xd, yd, z], out);
+    b.quad([-xd, doorTop, z], [xd, doorTop, z], [xd, yd, z], [-xd, yd, z], out);
+    b.tri([-xd, yd, z], [xd, yd, z], [0, aY, z], out);
+    [-1, 1].forEach(function(s){                                                                               // вентиляционные окошки
+      [0.012, -0.012].forEach(function(off){
+        var v = new Builder(), zz = z + g*off;
+        v.quad([s*0.10, 2.93, zz], [s*0.42, 2.93, zz], [s*0.42, 3.22, zz], [s*0.10, 3.22, zz], out);
+        roofG.add(new THREE.Mesh(v.geometry(), ventMat));
+      });
+    });
+  });
+  roofG.add(skin(b, pvcInRoof), lines(seams));
+})();
+
+var sideWallsG = null;
+function buildSideWalls(withWindows){
+  if (sideWallsG){ wallsG.remove(sideWallsG); sideWallsG.traverse(function(o){ if (o.geometry) o.geometry.dispose(); }); }
+  sideWallsG = new THREE.Group();
+  var b = new Builder(), gl = new Builder(), seams = [];
+  var wy0 = 0.45, wy1 = 1.75, wh = 0.70, m = 0.015;      // окно 1,40 × 1,30 м
+  [-1, 1].forEach(function(s){
+    var x = s*(HW + 0.03), out = [s, 0, 0];
+    for (var k = 0; k < frames.length - 1; k++){
+      var z0 = frames[k], z1 = frames[k+1];
+      if (k === 0) z0 = -eZ; if (k === frames.length - 2) z1 = eZ;
+      if (!withWindows){ b.quad([x, 0, z0], [x, 0, z1], [x, eY, z1], [x, eY, z0], out); continue; }
+      var zc = (frames[k] + frames[k+1]) / 2, za = zc - wh, zb = zc + wh;
+      b.quad([x, 0, z0], [x, 0, z1], [x, wy0, z1], [x, wy0, z0], out);
+      b.quad([x, wy1, z0], [x, wy1, z1], [x, eY, z1], [x, eY, z0], out);
+      b.quad([x, wy0, z0], [x, wy0, za], [x, wy1, za], [x, wy1, z0], out);
+      b.quad([x, wy0, zb], [x, wy0, z1], [x, wy1, z1], [x, wy1, zb], out);
+      for (var i = 1; i <= 2; i++){                                             // переплёт
+        var zm = za + (zb - za) * i / 3, ym = wy0 + (wy1 - wy0) * i / 3;
+        b.quad([x, wy0, zm - m], [x, wy0, zm + m], [x, wy1, zm + m], [x, wy1, zm - m], out);
+        b.quad([x, ym - m, za], [x, ym - m, zb], [x, ym + m, zb], [x, ym + m, za], out);
+      }
+      var xg = x - s*0.004;
+      gl.quad([xg, wy0, za], [xg, wy0, zb], [xg, wy1, zb], [xg, wy1, za], out);
+    }
+    frames.forEach(function(z){ if (Math.abs(z) < HL) seams.push(x + s*0.004, 0, z, x + s*0.004, eY - 0.25, z); });
+  });
+  sideWallsG.add(skin(b, pvcInWall), lines(seams));
+  if (withWindows) sideWallsG.add(new THREE.Mesh(gl.geometry(), glass));
+  wallsG.add(sideWallsG);
+}
+
+var gates = {};
+(function buildEnds(){
+  var b = new Builder(), seams = [];
+  [-1, 1].forEach(function(g){
+    var z = g*eZ, out = [0, 0, g];
+    [-1, 1].forEach(function(s){
+      b.quad([s*xd, 0, z], [s*eX, 0, z], [s*eX, eY, z], [s*xd, eY, z], out);       // стенка сбоку от ворот
+      seams.push(s*xd, 0, z + g*0.004, s*xd, doorTop, z + g*0.004);
+    });
+    // Ворота-штора: закрытые — одно полотно, открытые — собраны складками по краям.
+    var zc = z + g*0.01, closed = new Builder(), open = new Builder();
+    closed.quad([-xd, 0, zc], [xd, 0, zc], [xd, doorTop, zc], [-xd, doorTop, zc], out);
+    [-1, 1].forEach(function(s){
+      for (var i = 0; i < 8; i++){
+        var xa = s*(xd - i*0.04), xb = s*(xd - (i+1)*0.04);
+        var za = zc + g*(i % 2 ? 0.07 : 0), zb = zc + g*((i+1) % 2 ? 0.07 : 0);
+        open.quad([xa, 0, za], [xb, 0, zb], [xb, doorTop, zb], [xa, doorTop, za], out);
+      }
+    });
+    var gc = skin(closed, pvcInWall); gc.add(lines([0, 0, zc + g*0.004, 0, doorTop, zc + g*0.004]));
+    var go = skin(open, pvcInWall);
+    wallsG.add(gc, go);
+    gates[g > 0 ? 'front' : 'back'] = {closed: gc, open: go};
+  });
+  wallsG.add(skin(b, pvcInWall), lines(seams));
+})();
+
+/* ───────── Помощники: сетка, человек, размерные линии ───────── */
+var gridLines = (function(){
+  var p = [], y = 0.012, x, z;
+  for (x = -HW; x <= HW + 1e-6; x += 1) p.push(x, y, -HL, x, y, HL);
+  for (z = -HL; z <= HL + 1e-6; z += 1) p.push(-HW, y, z, HW, y, z);
+  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  var l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: 0x4b5661, transparent: true, opacity: 0.45}));
+  scene.add(l); return l;
+})();
+
+var personG = (function(){
+  var g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({color: 0x52718a});
+  function part(geo, y){ var m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; g.add(m); }
+  part(new THREE.CylinderGeometry(0.13, 0.10, 0.86, 14), 0.43);     // ноги
+  part(new THREE.CylinderGeometry(0.19, 0.14, 0.62, 14), 1.17);     // корпус
+  part(new THREE.SphereGeometry(0.115, 16, 12), 1.635);             // голова, макушка на 1,75 м
+  g.position.set(-2.4, 0, 1.0); scene.add(g); return g;
+})();
+
+var accent = new THREE.Color(token('--accent', '#cf3f1f'));
+var dimMat = new THREE.MeshBasicMaterial({color: accent});
+var dimsG = new THREE.Group(), dimsUpG = new THREE.Group(); scene.add(dimsG); dimsG.add(dimsUpG);
+function dimLine(group, a, b, tick){     // размерная линия с засечками по концам
+  bar(group, dimMat, a, b, 0.028, 6, false);
+  [a, b].forEach(function(p){
+    bar(group, dimMat, [p[0]-tick[0], p[1]-tick[1], p[2]-tick[2]], [p[0]+tick[0], p[1]+tick[1], p[2]+tick[2]], 0.028, 6, false);
+  });
+}
+dimLine(dimsG, [-HW, 0.03, HL + 1.05], [HW, 0.03, HL + 1.05], [0, 0, 0.16]);       // ширина
+dimLine(dimsG, [HW + 1.05, 0.03, -HL], [HW + 1.05, 0.03, HL], [0.16, 0, 0]);       // длина
+dimLine(dimsUpG, [HW + 0.55, 0, HL], [HW + 0.55, T.wallH, HL], [0.14, 0, 0]);      // стена (на плане не нужна)
+dimLine(dimsUpG, [-HW - 0.6, 0, HL + 0.05], [-HW - 0.6, ridgeH, HL + 0.05], [0.14, 0, 0]);  // конёк
+bar(dimsUpG, dimMat, [-HW - 0.6, ridgeH, HL + 0.05], [0, ridgeH, HL + 0.05], 0.014, 6, false);
+
+var labelBox = $('labels');
+var labels = [
+  {t: '8 м',                    p: [0, 0.03, HL + 1.05],            on: ['outside', 'plan']},
+  {t: '12 м',                   p: [HW + 1.05, 0.03, 0],            on: ['outside', 'plan']},
+  {t: 'стена 2,0 м',            p: [HW + 0.55, 1.0, HL],            on: ['outside']},
+  {t: 'конёк 3,46 м',           p: [-HW - 0.6, 1.9, HL + 0.05],     on: ['outside']},
+  {t: 'ворота 3,83 × 2,59 м',   p: [0, 2.84, HL + 0.06],            on: ['outside']},
+  {t: 'ворота 3,83 м',          p: [0, 0.03, HL - 0.9],             on: ['plan']},
+  {t: 'клетка 1 × 1 м',         p: [-HW + 1.5, 0.03, -HL + 0.5],    on: ['plan']},
+  {t: 'под трубой 2,69 м',      p: [0.9, tieY, 0],                  on: ['inside']},
+  {t: 'конёк 3,46 м',           p: [0, ridgeH, -1],                 on: ['inside']},
+  {t: 'стена 2,0 м',            p: [-HW, T.wallH, -1],              on: ['inside']}
+];
+labels.forEach(function(l){ l.el = document.createElement('span'); l.el.className = 'dim'; l.el.textContent = l.t; l.el.hidden = true; labelBox.appendChild(l.el); });
+
+/* ───────── Камеры и управление ───────── */
+var cam = new THREE.PerspectiveCamera(45, 1, 0.05, 400);
+var ocam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+var mode = 'outside', dirty = true, vw = 1, vh = 1;
+var orbit = {t: new THREE.Vector3(0, 1.5, 0), r: 21, az: 0.62, pol: 1.2};
+var walk = {x: 0.8, z: 4.9, yaw: 0, pitch: -0.03, glide: null};
+var plan = {cx: 0, cz: 0, half: 8};
+var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var clamp = THREE.MathUtils.clamp;
+function invalidate(){ dirty = true; }
+function activeCam(){ return mode === 'plan' ? ocam : cam; }
+
+function applyCamera(){
+  var portrait = vw < vh;
+  if (mode === 'outside'){
+    cam.fov = portrait ? 55 : 42;
+    var sp = Math.sin(orbit.pol);
+    cam.position.set(orbit.t.x + orbit.r*sp*Math.sin(orbit.az), orbit.t.y + orbit.r*Math.cos(orbit.pol), orbit.t.z + orbit.r*sp*Math.cos(orbit.az));
+    cam.up.set(0, 1, 0); cam.lookAt(orbit.t);
+  } else if (mode === 'inside'){
+    cam.fov = portrait ? 82 : 64;
+    cam.position.set(walk.x, T.eye, walk.z);
+    cam.rotation.set(walk.pitch, walk.yaw, 0, 'YXZ');
+  } else {
+    var a = vw / vh;
+    ocam.left = -plan.half*a; ocam.right = plan.half*a; ocam.top = plan.half; ocam.bottom = -plan.half;
+    ocam.position.set(plan.cx, 60, plan.cz);
+    if (portrait) ocam.up.set(0, 0, -1); else ocam.up.set(1, 0, 0);    // длинная сторона палатки — вдоль длинной стороны экрана
+    ocam.lookAt(plan.cx, 0, plan.cz);
+    ocam.updateProjectionMatrix();
+  }
+  cam.aspect = vw / vh; cam.updateProjectionMatrix();
+}
+
+var tmp = new THREE.Vector3(), right = new THREE.Vector3(), upv = new THREE.Vector3();
+function pan(dx, dy){
+  var c = activeCam(); c.updateMatrixWorld();
+  right.setFromMatrixColumn(c.matrixWorld, 0); upv.setFromMatrixColumn(c.matrixWorld, 1);
+  if (mode === 'plan'){
+    var k = 2*plan.half / vh;
+    plan.cx = clamp(plan.cx - right.x*dx*k + upv.x*dy*k, -25, 25);
+    plan.cz = clamp(plan.cz - right.z*dx*k + upv.z*dy*k, -25, 25);
+  } else if (mode === 'outside'){
+    var k2 = 2*orbit.r*Math.tan(cam.fov*Math.PI/360) / vh;
+    orbit.t.addScaledVector(right, -dx*k2).addScaledVector(upv, dy*k2);
+    orbit.t.x = clamp(orbit.t.x, -20, 20); orbit.t.z = clamp(orbit.t.z, -20, 20); orbit.t.y = clamp(orbit.t.y, 0, 4);
+  }
+}
+function zoom(f){
+  if (mode === 'plan') plan.half = clamp(plan.half*f, 2, 32);
+  else if (mode === 'outside') orbit.r = clamp(orbit.r*f, 2.5, 75);
+}
+function stepWalk(fwd, strafe){
+  var s = Math.sin(walk.yaw), c = Math.cos(walk.yaw);
+  walk.x = clamp(walk.x - s*fwd + c*strafe, -40, 40);
+  walk.z = clamp(walk.z - c*fwd - s*strafe, -40, 40);
+}
+function drag(dx, dy, panning){
+  if (mode === 'plan' || (mode === 'outside' && panning)) pan(dx, dy);
+  else if (mode === 'outside'){ orbit.az -= dx*0.006; orbit.pol = clamp(orbit.pol - dy*0.006, 0.08, 1.53); }
+  else { walk.yaw += dx*0.0042; walk.pitch = clamp(walk.pitch + dy*0.0042, -1.2, 1.2); }
+}
+
+var pts = new Map(), pinch = null, travel = 0, lastTap = {t: 0, x: 0, y: 0};
+function pinchState(){
+  var a = Array.from(pts.values());
+  return {d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, cx: (a[0].x + a[1].x)/2, cy: (a[0].y + a[1].y)/2};
+}
+canvas.addEventListener('pointerdown', function(e){
+  try { canvas.setPointerCapture(e.pointerId); } catch (err){}
+  pts.set(e.pointerId, {x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey});
+  travel = 0; if (pts.size === 2) pinch = pinchState();
+});
+canvas.addEventListener('pointermove', function(e){
+  var p = pts.get(e.pointerId); if (!p) return;
+  var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; travel += Math.abs(dx) + Math.abs(dy);
+  if (pts.size === 1) drag(dx, dy, p.pan);
+  else if (pts.size === 2 && pinch){
+    var s = pinchState();
+    if (mode === 'inside') stepWalk((s.d - pinch.d)*0.012, 0);
+    else { zoom(pinch.d / s.d); pan(s.cx - pinch.cx, s.cy - pinch.cy); }
+    pinch = s;
+  }
+  invalidate();
+});
+function pointerEnd(e){
+  if (!pts.delete(e.pointerId)) return;
+  if (pts.size < 2) pinch = null;
+  if (e.type === 'pointerup' && travel < 8 && pts.size === 0){
+    var now = performance.now();
+    if (now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30){ goTo(e.clientX, e.clientY); lastTap.t = 0; }
+    else lastTap = {t: now, x: e.clientX, y: e.clientY};
+  }
+}
+canvas.addEventListener('pointerup', pointerEnd);
+canvas.addEventListener('pointercancel', pointerEnd);
+canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  var d = e.deltaMode === 1 ? e.deltaY*32 : e.deltaY;
+  if (mode === 'inside') stepWalk(-d*0.004, 0); else zoom(Math.exp(d*0.0012));
+  invalidate();
+}, {passive: false});
+
+// Двойной щелчок по полу в режиме «Внутри» — перейти в эту точку.
+var ray = new THREE.Raycaster(), floor = new THREE.Plane(UP, 0), ndc = new THREE.Vector2();
+function goTo(px, py){
+  if (mode !== 'inside') return;
+  ndc.set(px/vw*2 - 1, 1 - py/vh*2); ray.setFromCamera(ndc, cam);
+  if (!ray.ray.intersectPlane(floor, tmp)) return;
+  var dx = tmp.x - walk.x, dz = tmp.z - walk.z, d = Math.hypot(dx, dz);
+  if (d > 30){ dx *= 30/d; dz *= 30/d; }
+  var tx = clamp(walk.x + dx, -40, 40), tz = clamp(walk.z + dz, -40, 40);
+  if (reduceMotion){ walk.x = tx; walk.z = tz; } else walk.glide = {x: tx, z: tz};
+  invalidate();
+}
+
+var keys = {};
+window.addEventListener('keydown', function(e){
+  if (e.target !== document.body && e.target !== canvas) return;
+  if (/^(Arrow|Key[WASD]$)/.test(e.code)){ keys[e.code] = true; e.preventDefault(); }
+});
+window.addEventListener('keyup', function(e){ keys[e.code] = false; });
+window.addEventListener('blur', function(){ keys = {}; });
+
+var stick = $('stick'), knob = stick.querySelector('i'), joy = {x: 0, y: 0, id: null};
+function joyMove(e){
+  var r = stick.getBoundingClientRect(), x = (e.clientX - r.left - r.width/2) / 34, y = (e.clientY - r.top - r.height/2) / 34;
+  var l = Math.hypot(x, y); if (l > 1){ x /= l; y /= l; }
+  joy.x = x; joy.y = y; knob.style.transform = 'translate(' + (x*30).toFixed(1) + 'px,' + (y*30).toFixed(1) + 'px)';
+}
+stick.addEventListener('pointerdown', function(e){ joy.id = e.pointerId; try { stick.setPointerCapture(e.pointerId); } catch (err){} joyMove(e); e.preventDefault(); });
+stick.addEventListener('pointermove', function(e){ if (e.pointerId === joy.id) joyMove(e); });
+function joyEnd(e){ if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ''; }
+stick.addEventListener('pointerup', joyEnd); stick.addEventListener('pointercancel', joyEnd);
+
+function stepInput(dt){
+  var f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  var turn = (keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0);
+  var side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  var moved = false;
+  if (mode === 'inside'){
+    f -= joy.y; side += joy.x;
+    if (f || side){ stepWalk(f*2.4*dt, side*2.0*dt); walk.glide = null; moved = true; }
+    if (turn){ walk.yaw += turn*1.6*dt; moved = true; }
+    if (walk.glide){
+      var dx = walk.glide.x - walk.x, dz = walk.glide.z - walk.z, d = Math.hypot(dx, dz), st = Math.max(1.5, d*3)*dt;
+      if (d <= st){ walk.x = walk.glide.x; walk.z = walk.glide.z; walk.glide = null; }
+      else { walk.x += dx/d*st; walk.z += dz/d*st; }
+      moved = true;
+    }
+  } else if (mode === 'outside'){
+    if (turn || f || side){ orbit.az -= (turn + -side)*1.4*dt; orbit.pol = clamp(orbit.pol - f*0.9*dt, 0.08, 1.53); moved = true; }
+  } else if (f || turn || side){
+    pan((turn - side)*500*dt, f*500*dt); moved = true;
+  }
+  return moved;
+}
+
+/* ───────── Подписи размеров ───────── */
+var occluders = [], occRay = new THREE.Raycaster(), occDir = new THREE.Vector3();
+function isShown(o){ for (; o; o = o.parent) if (!o.visible) return false; return true; }
+function hiddenByTent(p){               // подпись за тентом не показываем, иначе она «висит» на чужой стене
+  occDir.set(p[0], p[1], p[2]).sub(cam.position);
+  var dist = occDir.length();
+  occRay.set(cam.position, occDir.divideScalar(dist)); occRay.far = dist - 0.12;
+  return occRay.intersectObjects(occluders, false).length > 0;
+}
+function placeLabels(){
+  var c = activeCam(), show = $('o-dims').checked, occl = mode === 'outside' && occluders.length > 0;
+  for (var i = 0; i < labels.length; i++){
+    var l = labels[i];
+    if (!show || l.on.indexOf(mode) < 0 || (occl && hiddenByTent(l.p))){ l.el.hidden = true; continue; }
+    tmp.set(l.p[0], l.p[1], l.p[2]).project(c);
+    if (tmp.z > 1 || tmp.z < -1 || Math.abs(tmp.x) > 1.02 || Math.abs(tmp.y) > 1.02){ l.el.hidden = true; continue; }
+    l.el.hidden = false;
+    l.el.style.transform = 'translate(-50%,-50%) translate(' + ((tmp.x + 1)/2*vw).toFixed(1) + 'px,' + ((1 - tmp.y)/2*vh).toFixed(1) + 'px)';
+  }
+}
+
+/* ───────── Настройки и виды ───────── */
+function eachSkin(fn){ [roofG, wallsG].forEach(function(g){ g.traverse(function(o){ if (o.isMesh && o.material === pvcOut) fn(o); }); }); }
+function applyOptions(){
+  var xray = $('o-xray').checked;
+  roofG.visible = $('o-roof').checked;
+  wallsG.visible = $('o-walls').checked;
+  fill.visible = roofG.visible;
+  [pvcOut, pvcInRoof, pvcInWall].forEach(function(m){ m.transparent = xray; m.opacity = xray ? 0.2 : 1; m.depthWrite = !xray; m.needsUpdate = true; });
+  eachSkin(function(o){ o.castShadow = !xray; });
+  gates.front.open.visible = $('o-gate-front').checked; gates.front.closed.visible = !gates.front.open.visible;
+  gates.back.open.visible = $('o-gate-back').checked;   gates.back.closed.visible = !gates.back.open.visible;
+  dimsG.visible = $('o-dims').checked;
+  dimsUpG.visible = mode !== 'plan';
+  gridLines.visible = $('o-grid').checked;
+  personG.visible = $('o-person').checked;
+  occluders = [];
+  if (!xray) eachSkin(function(o){ if (isShown(o)) occluders.push(o); });
+  invalidate();
+}
+['roof', 'walls', 'xray', 'gate-front', 'gate-back', 'dims', 'grid', 'person'].forEach(function(k){ $('o-' + k).addEventListener('change', applyOptions); });
+$('o-windows').addEventListener('change', function(){ buildSideWalls(this.checked); applyOptions(); });
+
+var HINTS = {
+  outside: 'Тяните — вращать. Колесо или щипок — ближе и дальше. Правая кнопка или два пальца — сдвинуть.',
+  plan: 'Вид сверху без крыши. Тяните — двигать, колесо или щипок — масштаб.',
+  inside: 'Тяните — осматриваться. W A S D, стрелки или джойстик — ходить. Двойной щелчок по полу — перейти туда.'
+};
+// План: палатка с размерными линиями вписывается в свободную часть экрана (без карточек и кнопок).
+function fitPlan(){
+  var usableH = Math.max(200, vh - 190), s;
+  if (vw < vh){
+    plan.half = Math.max(7.2*vh/usableH, 5.3*vh/vw); s = vh/(2*plan.half);
+    plan.cx = 0.65; plan.cz = 0.65 + 15/s;
+  } else {
+    var freeW = vw - (!$('panel').hidden && vw > 720 ? 324 : 0);
+    plan.half = Math.max(7.4*vh/freeW, 5.0*vh/usableH); s = vh/(2*plan.half);
+    plan.cz = 0.65 + (vw - freeW)/2/s; plan.cx = 0.6 - 15/s;
+  }
+}
+var viewButtons = Array.prototype.slice.call(document.querySelectorAll('#views button'));
+function setView(v, fromHash){
+  if (!HINTS[v]) v = 'outside';
+  mode = v;
+  viewButtons.forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.view === v)); });
+  $('hint').textContent = HINTS[v];
+  stick.hidden = v !== 'inside';
+  $('o-roof').checked = v !== 'plan';                 // на плане крыша мешает, в остальных видах она нужна
+  if (v === 'outside') orbit.r = vw < vh ? 44 : 21;
+  if (v === 'plan') fitPlan();
+  sun.castShadow = v !== 'plan';                      // на плане тени от каркаса только мешают
+  walk.glide = null;
+  if (!fromHash){ try { history.replaceState(null, '', '#' + v); } catch (e){ location.hash = v; } }
+  applyOptions();
+}
+viewButtons.forEach(function(b){ b.addEventListener('click', function(){
+  setView(b.dataset.view);
+  try { canvas.focus({preventScroll: true}); } catch (e){}      // чтобы стрелки и W A S D сразу управляли видом
+}); });
+window.addEventListener('hashchange', function(){ var h = location.hash.slice(1); if (HINTS[h] && h !== mode) setView(h, true); });
+
+var gear = $('gear'), panel = $('panel');
+function setPanel(open){ panel.hidden = !open; gear.setAttribute('aria-expanded', String(open)); gear.textContent = open ? 'Скрыть' : 'Настройки'; }
+gear.addEventListener('click', function(){ setPanel(panel.hidden); });
+
+/* ───────── Запуск ───────── */
+var wasPortrait = null;
+function resize(){
+  vw = Math.max(1, canvas.clientWidth); vh = Math.max(1, canvas.clientHeight);
+  renderer.setSize(vw, vh, false);
+  var portrait = vw < vh;
+  if (wasPortrait !== null && portrait !== wasPortrait && mode === 'plan') fitPlan();   // повернули телефон
+  wasPortrait = portrait;
+  invalidate();
+}
+window.addEventListener('resize', resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+
+var last = performance.now();
+function loop(now){
+  var dt = Math.min(0.05, (now - last)/1000); last = now;
+  if (stepInput(dt)) dirty = true;
+  if (dirty){ dirty = false; applyCamera(); renderer.render(scene, activeCam()); placeLabels(); }
+  requestAnimationFrame(loop);
+}
+
+buildSideWalls(false);
+resize();
+setPanel(vw > 720);
+setView(location.hash.slice(1) || 'outside', true);
+requestAnimationFrame(loop);
+// Шрифты подгружаются позже, а подписи центрируются по своей ширине.
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(invalidate);
+})();
+</script>
+</body>
+</html>
