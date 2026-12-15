@@ -82,6 +82,8 @@ dd{margin:0;font:500 13px/1.5 var(--font-num);font-variant-numeric:tabular-nums;
 .bar button:hover:not([aria-pressed="true"]){background:var(--line)}
 .link{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;font-size:12px}
 .link[hidden]{display:none}
+#p-state{align-self:center;padding:0 10px 0 4px;font-size:12px;color:var(--muted);white-space:nowrap}
+#p-state[hidden]{display:none}
 
 #stick{position:fixed;left:20px;bottom:24px;width:104px;height:104px;border-radius:50%;touch-action:none;cursor:pointer;
   background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);opacity:.92}
@@ -135,7 +137,7 @@ dd{margin:0;font:500 13px/1.5 var(--font-num);font-variant-numeric:tabular-nums;
     <label class="opt"><input type="checkbox" id="o-grid" checked><span>Сетка на полу <small>клетка 1 м</small></span></label>
     <label class="opt"><input type="checkbox" id="o-person" checked><span>Люди <small>рост 1,75 м</small></span></label>
   </div>
-  <p class="note"><span id="p-count">Людей: 1.</span> Перетаскивайте их мышью или пальцем. Расстановка запоминается в этом браузере. <button type="button" class="link" id="p-clear">Убрать всех</button></p>
+  <p class="note"><span id="p-count">Людей: 1.</span> Перетаскивайте их мышью или пальцем. <span id="p-sync" aria-live="polite"></span> <button type="button" class="link" id="p-clear">Убрать всех</button></p>
   <h2>Размеры</h2>
   <dl>
     <dt>Ширина × длина</dt><dd>8 × 12 м</dd>
@@ -168,6 +170,7 @@ dd{margin:0;font:500 13px/1.5 var(--font-num);font-variant-numeric:tabular-nums;
     <div id="crowd" class="card bar" role="group" aria-label="Люди">
       <button type="button" id="p-add">+ Человек</button>
       <button type="button" id="p-del" hidden>Убрать</button>
+      <span id="p-state" hidden>нет связи</span>
     </div>
   </div>
 </div>
@@ -447,7 +450,7 @@ labels.forEach(function(l){ l.el = document.createElement('span'); l.el.classNam
 
 /* ───────── Люди: фигуры 1,75 м, их можно добавлять, убирать и перетаскивать ───────── */
 var peopleG = new THREE.Group(); scene.add(peopleG);
-var people = [], pickList = [], selected = null, grab = null, shirtNo = 0;
+var people = [], pickList = [], selected = null, grab = null;
 var personGeo = {
   legs: new THREE.CylinderGeometry(0.13, 0.10, 0.86, 14),
   body: new THREE.CylinderGeometry(0.19, 0.14, 0.62, 14),
@@ -460,21 +463,33 @@ var shirtMats = [0x52718a, 0x6b7f5e, 0x8a5f52, 0x8a7a4a, 0x6d5f8a].map(function(
 var ring = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.41, 40), new THREE.MeshBasicMaterial({color: accent, side: THREE.DoubleSide}));
 ring.rotation.x = -Math.PI/2; ring.visible = false; scene.add(ring);
 
-function addPerson(x, z){
-  var g = new THREE.Group();
+var ID_RE = /^[a-z0-9]{6,12}$/, MAX_PEOPLE = 300;
+function newId(){ var s = ''; while (s.length < 8) s += Math.floor(Math.random()*36).toString(36); return s; }
+function addPerson(x, z, id){
+  var g = new THREE.Group(), tone = 0, i;
+  g.userData.id = id || newId();
+  for (i = 0; i < g.userData.id.length; i++) tone += g.userData.id.charCodeAt(i);   // цвет по номеру: у всех зрителей одинаковый
   function part(geo, mat, y){ var m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; g.add(m); }
   part(personGeo.legs, legsMat, 0.43);
-  part(personGeo.body, shirtMats[shirtNo++ % shirtMats.length], 1.17);
+  part(personGeo.body, shirtMats[tone % shirtMats.length], 1.17);
   part(personGeo.head, headMat, 1.635);
   var pick = new THREE.Mesh(personGeo.pick, pickMat); pick.position.y = 0.95; pick.userData.person = g;
   g.add(pick); g.userData.pick = pick; pickList.push(pick);
   g.position.set(x, 0, z); peopleG.add(g); people.push(g);
   return g;
 }
+function findPerson(id){ for (var i = 0; i < people.length; i++) if (people[i].userData.id === id) return people[i]; return null; }
+var SYNC_TEXT = {
+  wait: 'Подключаюсь к общей расстановке…',
+  live: 'Расстановка общая: её сразу видят и могут менять все, у кого есть эта ссылка.',
+  off: 'Нет связи с общей расстановкой: изменения пока сохраняются только в этом браузере.'
+};
 function peopleUi(){
   $('p-count').textContent = 'Людей: ' + people.length + '.';
   $('p-del').hidden = !selected;
   $('p-clear').hidden = !people.length;
+  $('p-sync').textContent = SYNC_TEXT[sync.state];
+  $('p-state').hidden = !(sync.state === 'off' && sync.wasLive);   // значок только если связь была и пропала
 }
 function select(p){
   selected = p;
@@ -482,24 +497,110 @@ function select(p){
   if (p) ring.position.set(p.position.x, 0.02, p.position.z);
   peopleUi(); invalidate();
 }
-function removePerson(p){
+function dropPerson(p){                                        // только убирает фигуру со сцены
   var i = people.indexOf(p); if (i < 0) return;
   people.splice(i, 1); pickList.splice(pickList.indexOf(p.userData.pick), 1); peopleG.remove(p);
-  select(selected === p ? null : selected); saveLayout();
+  if (grab && grab.who === p) grab = null;
+  select(selected === p ? null : selected);
+}
+function removePeople(list){                                   // убирает у себя и у всех
+  var ids = list.map(function(p){ return p.userData.id; });
+  list.forEach(dropPerson); saveLayout(); pushRemoved(ids);
 }
 
-// Расстановка хранится в браузере. Формат рассчитан на будущие предметы: у каждого свой тип t.
+// Копия расстановки в браузере: с неё страница начинает, пока не пришла общая. У каждого предмета свой тип t.
 var STORE = 'tent-8x12.layout.v1';
+function itemOf(p){ return {t: 'person', x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2)}; }
 function saveLayout(){
   try {
-    localStorage.setItem(STORE, JSON.stringify({items: people.map(function(p){
-      return {t: 'person', x: +p.position.x.toFixed(2), z: +p.position.z.toFixed(2)};
-    })}));
+    localStorage.setItem(STORE, JSON.stringify({items: people.map(function(p){ var it = itemOf(p); it.id = p.userData.id; return it; })}));
   } catch (e){}
 }
 function loadLayout(){
   try { var d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.items)) return d.items; } catch (e){}
   return null;
+}
+
+/* ───────── Общая расстановка: одна на всех, кто открыл страницу ─────────
+   Хранится в Firebase Realtime Database. Читаем потоком событий (EventSource), пишем обычными запросами.
+   Правила базы пускают только в /tent/items и проверяют поля, они лежат в tools/tent-firebase. */
+var SYNC_URL = 'https://tent-8x12-21dvx-default-rtdb.europe-west1.firebasedatabase.app/tent/items';
+var sync = {state: 'wait', es: null, timer: 0, fails: 0, wasLive: false, queue: Promise.resolve()};
+function setSync(state){ sync.state = state; peopleUi(); }
+
+function remoteItem(id, d){
+  if (!ID_RE.test(id)) return;
+  var p = findPerson(id);
+  if (grab && p && grab.who === p) return;                     // кого сейчас тащим, того не дёргаем
+  var ok = d && d.t === 'person' && typeof d.x === 'number' && typeof d.z === 'number' && isFinite(d.x) && isFinite(d.z);
+  if (!ok){ if (p) dropPerson(p); return; }                    // убрали у всех или тип, которого эта страница не знает
+  var x = clamp(d.x, -30, 30), z = clamp(d.z, -30, 30);
+  if (p) p.position.set(x, 0, z); else if (people.length < MAX_PEOPLE) addPerson(x, z, id);
+}
+function remoteField(id, key, v){
+  var p = findPerson(id);
+  if (!p || (grab && grab.who === p) || typeof v !== 'number' || !isFinite(v)) return;
+  if (key === 'x') p.position.x = clamp(v, -30, 30); else if (key === 'z') p.position.z = clamp(v, -30, 30);
+}
+function remoteAll(map){
+  map = map && typeof map === 'object' ? map : {};
+  people.slice().forEach(function(p){
+    if (!(grab && grab.who === p) && !Object.prototype.hasOwnProperty.call(map, p.userData.id)) dropPerson(p);
+  });
+  Object.keys(map).forEach(function(id){ remoteItem(id, map[id]); });
+}
+function onStream(kind, e){
+  var m; try { m = JSON.parse(e.data); } catch (err){ return; }
+  if (!m || typeof m.path !== 'string') return;
+  var at = m.path.split('/').filter(Boolean), d = m.data;
+  if (at.length === 0){
+    if (kind === 'put'){ remoteAll(d); sync.fails = 0; sync.wasLive = true; sync.state = 'live'; }
+    else if (d && typeof d === 'object') Object.keys(d).forEach(function(k){
+      var kp = k.split('/'); if (kp.length === 1) remoteItem(k, d[k]); else remoteField(kp[0], kp[1], d[k]);
+    });
+  } else if (at.length === 1){
+    if (kind === 'put') remoteItem(at[0], d);
+    else if (d && typeof d === 'object') Object.keys(d).forEach(function(k){ remoteField(at[0], k, d[k]); });
+  } else if (at.length === 2) remoteField(at[0], at[1], d);
+  if (selected) ring.position.set(selected.position.x, 0.02, selected.position.z);
+  saveLayout(); peopleUi(); invalidate();
+}
+function connect(){
+  clearTimeout(sync.timer);
+  if (sync.es) sync.es.close();
+  if (!window.EventSource || !window.fetch){ setSync('off'); return; }
+  var es = sync.es = new EventSource(SYNC_URL + '.json');
+  es.addEventListener('put', function(e){ onStream('put', e); });
+  es.addEventListener('patch', function(e){ onStream('patch', e); });
+  es.addEventListener('cancel', function(){ es.close(); es.onerror(); });
+  es.onerror = function(){
+    if (es !== sync.es) return;
+    sync.fails++;
+    if (sync.state !== 'off'){
+      sync.state = 'off';
+      if (!sync.wasLive && !people.length) addPerson(-2.4, 1.0);                     // без связи и без копии: один человек для масштаба
+      peopleUi(); invalidate();
+    }
+    if (es.readyState === 2) sync.timer = setTimeout(connect, Math.min(60000, 3000*sync.fails));   // сам браузер уже не переподключится
+  };
+}
+function send(method, path, body){
+  sync.queue = sync.queue.then(function(){                     // по одному запросу, чтобы правки приходили по порядку
+    return fetch(SYNC_URL + path + '.json', {
+      method: method, keepalive: true,
+      headers: body === undefined ? {} : {'Content-Type': 'application/json'},
+      body: body === undefined ? undefined : JSON.stringify(body)
+    }).then(function(r){ if (!r.ok) throw new Error('http ' + r.status); });
+  }).catch(function(){                                         // не записалось: берём общую расстановку заново
+    setSync('off');
+    clearTimeout(sync.timer); sync.timer = setTimeout(connect, Math.min(60000, 3000*(sync.fails + 1)));
+  });
+}
+function pushPerson(p){ send('PUT', '/' + p.userData.id, itemOf(p)); }
+function pushRemoved(ids){
+  if (!ids.length) return;
+  if (ids.length === 1){ send('DELETE', '/' + ids[0]); return; }
+  var gone = {}; ids.forEach(function(id){ gone[id] = null; }); send('PATCH', '', gone);
 }
 
 function setNdc(px, py){
@@ -535,6 +636,7 @@ function freeSpot(x, z){
   return [x, z];
 }
 function addPersonInView(){
+  if (people.length >= MAX_PEOPLE) return;
   if (!$('o-person').checked){ $('o-person').checked = true; applyOptions(); }
   var spot = null, camPos = activeCam().position, lim = mode === 'inside' ? 8 : 90;
   if (selected) spot = [selected.position.x, selected.position.z];            // рядом с выбранным: удобно строить ряды
@@ -550,11 +652,18 @@ function addPersonInView(){
   });
   if (!spot) spot = [0, HL + 1.5];
   spot = freeSpot(spot[0], spot[1]);
-  select(addPerson(spot[0], spot[1])); saveLayout();
+  var p = addPerson(spot[0], spot[1]);
+  select(p); saveLayout(); pushPerson(p);
 }
 $('p-add').addEventListener('click', addPersonInView);
-$('p-del').addEventListener('click', function(){ if (selected) removePerson(selected); });
-$('p-clear').addEventListener('click', function(){ people.slice().forEach(removePerson); });
+$('p-del').addEventListener('click', function(){ if (selected) removePeople([selected]); });
+var clearArmed = 0;                                            // «Убрать всех» срабатывает со второго нажатия: расстановка общая
+$('p-clear').addEventListener('click', function(){
+  var b = this;
+  function disarm(){ clearTimeout(clearArmed); clearArmed = 0; b.textContent = 'Убрать всех'; }
+  if (!clearArmed){ b.textContent = 'Точно убрать всех?'; clearArmed = setTimeout(disarm, 4000); return; }
+  disarm(); removePeople(people.slice());
+});
 
 /* ───────── Камеры и управление ───────── */
 var cam = new THREE.PerspectiveCamera(45, 1, 0.05, 400);
@@ -665,7 +774,7 @@ canvas.addEventListener('pointermove', function(e){
 });
 function pointerEnd(e){
   if (grab){
-    if (e.pointerId === grab.id){ if (grab.moved) saveLayout(); grab = null; }
+    if (e.pointerId === grab.id){ if (grab.moved){ saveLayout(); pushPerson(grab.who); } grab = null; }
     return;
   }
   if (!pts.delete(e.pointerId)) return;
@@ -703,7 +812,7 @@ function goTo(px, py){
 var keys = {};
 window.addEventListener('keydown', function(e){
   if (e.target !== document.body && e.target !== canvas) return;
-  if ((e.code === 'Delete' || e.code === 'Backspace') && selected){ removePerson(selected); e.preventDefault(); return; }
+  if ((e.code === 'Delete' || e.code === 'Backspace') && selected){ removePeople([selected]); e.preventDefault(); return; }
   if (/^(Arrow|Key[WASD]$)/.test(e.code)){ keys[e.code] = true; e.preventDefault(); }
 });
 window.addEventListener('keyup', function(e){ keys[e.code] = false; });
@@ -851,10 +960,12 @@ function loop(now){
 }
 
 buildSideWalls(false);
-(loadLayout() || [{t: 'person', x: -2.4, z: 1.0}]).forEach(function(it){
-  if (it && it.t === 'person' && isFinite(it.x) && isFinite(it.z)) addPerson(clamp(+it.x, -30, 30), clamp(+it.z, -30, 30));
+(loadLayout() || []).forEach(function(it){
+  if (it && it.t === 'person' && isFinite(it.x) && isFinite(it.z) && people.length < MAX_PEOPLE)
+    addPerson(clamp(+it.x, -30, 30), clamp(+it.z, -30, 30), ID_RE.test(it.id) ? it.id : undefined);
 });
 peopleUi();
+connect();
 resize();
 setPanel(vw > 720);
 setView(location.hash.slice(1) || 'outside', true);
